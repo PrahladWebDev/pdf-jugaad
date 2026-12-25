@@ -1,0 +1,23 @@
+<script setup>
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { S, doc, openDialog, save, undo, redo, ask } from '../lib/store.js';
+import { prefs } from '../lib/files.js';
+import { TASKS, TOOLS, EXPORTS } from '../catalog.js';
+const dlg = ref(null), q = ref(''), at = ref(0);
+const go = (task, tool, open) => () => { S.task = task; S.tool = tool || 'select'; S.openTool = open || null; S.panel = true; nextTick(() => document.querySelector('.fold.open')?.scrollIntoView({ block: 'nearest' })); };
+const T = (name, group, fn, words = '') => ({ name, group, fn, words });
+const all = computed(() => [
+  T('Open a file', 'File', () => openDialog()), T('Join PDFs', 'File', () => ask('merge'), 'merge combine'), T('Photos to PDF', 'File', () => ask('images'), 'jpg image'), T('ID card on one page', 'File', () => ask('idcard'), 'aadhaar pan print'), T('Write a new PDF', 'File', () => ask('newtext'), 'create blank text'),
+  ...(doc.value ? [T('Save', 'File', save, 'download'), T('Undo', 'File', undo), T('Redo', 'File', redo), T(prefs.rulers ? 'Hide the rulers' : 'Show the rulers', 'View', () => { prefs.rulers = !prefs.rulers; }, 'guides measure'),
+    ...TASKS.map((t) => T(t.name, 'Task', go(t.id, { edit: 'editText', sign: 'fill' }[t.id]))), ...TOOLS.map((t) => T(t.title, TASKS.find((x) => x.id === t.task).name, go(t.task, null, t.hide ? null : t.id), t.words)),
+    ...EXPORTS.map((x) => T(`Save as ${x.name}`, 'Convert', go('convert'), 'export')),
+    ...[['Sign', 'sign', null, null, 'signature'], ['Fill many copies from a CSV', 'sign', null, 'mailmerge', 'mail merge bulk'], ['Sign with a certificate', 'sign', null, 'certsign', 'digital dsc p12 pfx'], ['Add form fields', 'sign', 'select', 'fields'], ['Edit text', 'edit', 'editText'], ['Move or delete a picture', 'edit', 'object'], ['Add a link', 'edit', 'link'], ['Read text in scans (OCR)', 'size', null, 'ocr', 'hindi scan recognise'], ['Redact text', 'protect', 'redactText', null, 'black out hide'], ['Password', 'protect', null, 'password', 'lock encrypt'], ['Hidden information', 'protect', null, 'hidden', 'metadata'], ['Find fake redactions', 'protect', null, 'covers'], ['Split into several files', 'pages', null, 'split', 'divide'], ['Highlight', 'comment', 'highlight'], ['Add a note', 'comment', 'note'], ['Draw', 'comment', 'ink', null, 'pen freehand'], ['Measure a distance', 'measure', 'distance'], ['Measure an area', 'measure', 'area'], ['Read aloud', 'read'], ['Bookmarks', 'read']].map(([n, t, tool, o, w]) => T(n, TASKS.find((x) => x.id === t).name, go(t, tool, o), w || ''))] : []),
+]);
+const list = computed(() => { const w = q.value.toLowerCase().split(/\s+/).filter(Boolean); return all.value.filter((x) => { const s = `${x.name} ${x.group} ${x.words || ''}`.toLowerCase(); return w.every((k) => s.includes(k)); }).map((x) => { const n = x.name.toLowerCase(); return [x, (w.every((k) => n.includes(k)) ? 2 : 0) + (n.startsWith(w[0] || ' ') ? 1 : 0)]; }).sort((a, b) => b[1] - a[1]).map(([x]) => x).slice(0, 40); });
+watch(q, () => { at.value = 0; });
+const pick = (x) => { S.palette = false; x?.fn(); };
+const key = (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); at.value = (at.value + d + list.value.length) % list.value.length; nextTick(() => dlg.value.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })); } else if (e.key === 'Enter') { e.preventDefault(); pick(list.value[at.value]); } };
+onMounted(() => dlg.value.showModal());
+</script>
+<template><dialog ref="dlg" class="pal" aria-label="Find any tool" @close="S.palette = false" @click.self="S.palette = false"><input v-model="q" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" placeholder="What do you want to do?" aria-label="What do you want to do?" @keydown="key"><ul id="pal-list" role="listbox" class="list"><li v-for="(x, i) in list" :key="x.group + x.name" role="option" :aria-selected="i === at" @mousemove="at = i" @click="pick(x)"><b>{{ x.name }}</b><span class="dim">{{ x.group }}</span></li></ul><p v-if="!list.length" class="dim">No tool matches that. Try a simpler word.</p></dialog></template>
+<style scoped>.pal { width: min(560px, calc(100vw - 24px)); margin-top: 10vh; padding: 12px; border: 0; border-radius: 22px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); } .pal::backdrop { background: #0a0d1270; } input { font-size: 19px; min-height: 50px; } .list { max-height: 54vh; overflow: auto; margin-top: 8px; } li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; cursor: pointer; border-radius: 6px; } li b { font-weight: 400; } [aria-selected=true] { background: var(--wash); } p { padding: 14px; }</style>

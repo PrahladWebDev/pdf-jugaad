@@ -1,0 +1,1 @@
+export { PhBookOpen, PhFiles, PhSignature, PhPencilSimple, PhChatText, PhStamp, PhArrowsInSimple, PhShieldCheck, PhFileArrowDown, PhRuler, PhColumns, PhListChecks, PhStack } from '@phosphor-icons/vue';

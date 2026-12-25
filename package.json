@@ -1,0 +1,35 @@
+{
+  "name": "pdf-jugaad",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/copy-assets.mjs",
+    "dev": "npm run setup && vite",
+    "build": "npm run setup && vite build",
+    "preview": "vite preview",
+    "test": "npm run setup && node --test \"tests/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@embedpdf/pdfium": "^2.15.1",
+    "@expo-google-fonts/mukta": "^0.4.1",
+    "@fontsource-variable/anek-devanagari": "^5.3.1",
+    "@fontsource/yatra-one": "^5.3.1",
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
+    "@phosphor-icons/vue": "^2.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "fflate": "^0.8.4",
+    "fontkit": "^3.1.1",
+    "libheif-js": "^1.23.7",
+    "node-forge": "^1.4.5",
+    "tesseract.js": "^7.0.0",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "vite": "^8.4.6"
+  }
+}
