@@ -2,3 +2,5 @@ node_modules
 dist
 public/assets
 public/licences.txt
+dist-next
+dist-old

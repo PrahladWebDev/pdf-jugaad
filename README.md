@@ -29,37 +29,9 @@ Some tests use `qpdf`, `poppler-utils` and LibreOffice when they are installed, 
 
 ## Deploy
 
-On your laptop (PowerShell), after making an empty GitHub repo called `pdf-jugaad`:
+It is a static site: no PM2, port, database or `.env`. Follow [DEPLOY.md](DEPLOY.md) once. After that, every push to `main` tests, builds and deploys by itself.
 
-```
-git init
-git add .
-git commit -m "PDF Jugaad"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/pdf-jugaad.git
-git push -u origin main
-```
-
-Add a DNS A record for `pdf` pointing to the VPS. Then on the VPS:
-
-```
-cd /var/www/projects
-git clone https://github.com/YOUR_USERNAME/pdf-jugaad.git
-cd pdf-jugaad
-npm ci
-npm run build
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/pdf-jugaad
-sudo ln -s /etc/nginx/sites-available/pdf-jugaad /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx
-sudo certbot --nginx -d pdf.prahladsingh.in
-```
-
-It is a static site: no PM2, port, database or `.env`.
-
-To update later: `git pull`, then `npm ci`, then `npm run build`.
-
-Needs Node 20.19+ or 22.12+ to build.
+Needs Node 20.19+ (in version 20) or 22.12+ to build.
 
 ## Handy to know
 
