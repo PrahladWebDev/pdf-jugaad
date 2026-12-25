@@ -52,8 +52,9 @@ const wide = computed(() => S.task === 'compare' && S.compare);
   <div v-else class="shop" :class="{ nostrip: !S.strip || wide, nopanel: !S.panel }">
     <TopBar />
     <TaskTabs />
-    <PageStrip v-if="S.strip && !wide" />
-    <CompareView v-if="wide" /><DocViewer v-else />
+    <!-- Keyed by file, so switching files never shows the last one's pages. -->
+    <PageStrip v-if="S.strip && !wide" :key="S.id" />
+    <CompareView v-if="wide" /><DocViewer v-else :key="S.id" />
     <ToolPanel v-if="S.panel" :key="S.task" />
   </div>
 
