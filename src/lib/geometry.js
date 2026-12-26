@@ -43,3 +43,5 @@ export const inside = (a, b, pad = 0) => a[0] >= b[0] - pad && a[1] >= b[1] - pa
 export const union = (rs) => [Math.min(...rs.map((r) => r[0])), Math.min(...rs.map((r) => r[1])), Math.max(...rs.map((r) => r[2])), Math.max(...rs.map((r) => r[3]))];
 export const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
 export const overlap = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+// Words that do not sit on text the page already has.
+export const newWords = (words, taken) => words.filter(({ v }) => !taken.some((r) => overlap(v, r) > Math.min(area(v), area(r)) * 0.4));

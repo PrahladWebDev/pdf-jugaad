@@ -1,7 +1,7 @@
 import { change, load, save, create, parsePages, infoOf, Ink, N, S, get, name, num, nums, str, streamBytes, annotsOf, PDFArray, PDFDict, PDFRef, PDFStream, PDFRawStream, PDFName } from './core.js';
 import { withDoc, withPage, renderPage, eachObject, objBounds, TYPE, saveRaw, openRaw, pageInfo } from './pdfium.js';
 import { readAll, linesOf, blocksOf, headingScale, readPage } from './text.js';
-import { viewSize, uprightMatrix, hit } from '../lib/geometry.js';
+import { viewSize, uprightMatrix, hit, inside, rectToView, union } from '../lib/geometry.js';
 import { qpdf, tidy } from './qpdf.js';
 import { env } from './env.js';
 
@@ -290,10 +290,56 @@ export async function repair(bytes) {
   throw new Error('This file is too damaged to repair.');
 }
 
-/* ---------- OCR result ---------- */
+/* ---------- OCR ---------- */
+function dropOcr(page) {
+  const c = page.node.lookup(N('Contents'));
+  if (!(c instanceof PDFArray)) return 0;
+  let n = 0;
+  for (let k = c.size() - 1; k >= 0; k--) if (name(get(c.lookup(k)?.dict, 'PJKind')) === 'ocr') { c.remove(k); n++; }
+  return n;
+}
+const holdsImage = (m, o, depth = 0) => {
+  const t = m.FPDFPageObj_GetType(o);
+  if (t !== TYPE.form || depth > 6) return t === TYPE.image;
+  for (let k = m.FPDFFormObj_CountObjects(o) - 1; k >= 0; k--) if (holdsImage(m, m.FPDFFormObj_GetObject(o, k), depth + 1)) return true;
+  return false;
+};
+// Pictures big enough to hold words. Scanners often cut one page into strips, so touching pieces are joined.
+function pictureAreas(m, page, { info, w, h }) {
+  const areas = [];
+  eachObject(m, page, (o) => {
+    const b = holdsImage(m, o) && objBounds(m, o);
+    if (!b) return;
+    const v = rectToView(info, b);
+    areas.push([Math.max(0, v[0]), Math.max(0, v[1]), Math.min(w, v[2]), Math.min(h, v[3])]);
+  });
+  for (let i = 0; i < areas.length; i++) for (let k = i + 1; k < areas.length; k++) if (hit(areas[i], areas[k], 1)) { areas[i] = union([areas[i], areas[k]]); areas.splice(k, 1); i = -1; break; }
+  return areas.filter((a) => a[2] - a[0] >= 30 && a[3] - a[1] >= 10).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+}
+// What the text reader should look at: [{ page, whole, areas, taken }].
+// `taken` is where text already sits, so typed words are never written a second time.
+// Without `pages`, only pictures that have not been read yet are listed.
+export async function ocrPlan(bytes, { pages } = {}) {
+  const src = pages ? (await change(bytes, (doc) => { pages.forEach((i) => dropOcr(doc.getPage(i))); })).bytes : bytes;
+  return withDoc(src, (m, d) => {
+    const out = [];
+    for (const i of pages || Array.from({ length: m.FPDF_GetPageCount(d) }, (_, k) => k)) {
+      const p = readPage(m, d, i);
+      if (p.broken) continue;
+      const taken = p.words.map((w) => w.v);
+      if (pages) { out.push({ page: i, whole: true, areas: [[0, 0, p.w, p.h]], taken }); continue; }
+      const seen = p.words.filter((w) => w.st.hidden);
+      const areas = withPage(m, d, i, (page) => pictureAreas(m, page, p)).filter((a) => !seen.some((w) => inside([(w.v[0] + w.v[2]) / 2, (w.v[1] + w.v[3]) / 2, (w.v[0] + w.v[2]) / 2, (w.v[1] + w.v[3]) / 2], a)));
+      if (areas.length) out.push({ page: i, whole: false, areas, taken });
+    }
+    return out;
+  });
+}
 export const ocrApply = async (bytes, { pages }) => (await change(bytes, async (doc) => {
-  for (const { page: i, words } of pages) {
-    const page = doc.getPage(i), inf = infoOf(page), ink = new Ink(doc);
+  for (const { page: i, words, whole } of pages) {
+    const page = doc.getPage(i);
+    if (whole) dropOcr(page); // a fresh reading replaces the last one
+    const inf = infoOf(page), ink = new Ink(doc);
     ink.push().matrix(uprightMatrix(inf));
     await hiddenText(ink, words, viewSize(inf)[1]);
     ink.pop().layer(page, { kind: 'ocr' });

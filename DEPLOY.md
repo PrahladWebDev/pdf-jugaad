@@ -130,7 +130,7 @@ If it asks about redirecting HTTP to HTTPS, choose redirect. Certbot adds HTTPS 
 1. Open `https://pdf.prahladsingh.in` and click **Try a sample**.
 2. Open **Edit**, click some text, change it and press **Change text**.
 3. Press **Save**. The PDF should download.
-4. Open **Size & scan** → **Read text in scans (OCR)**, choose **All pages** and run it. This checks that the larger files load.
+4. Open **Size & scan** → **Read text in pictures and scans (OCR)**, choose **All pages** and run it. This checks that the larger files load.
 5. Open the site on your phone.
 
 ## 8. Automatic deploy (GitHub Actions)

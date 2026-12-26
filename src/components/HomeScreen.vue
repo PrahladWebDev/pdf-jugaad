@@ -23,7 +23,7 @@ const jobs = [
   ]],
   ['Convert and protect', [
     ['PDF to Word, Excel or JPG', '', on('convert')],
-    ['Read text in a scan', 'Hindi and English', on('size', 'ocr')],
+    ['Copy text from a scan or picture', 'Hindi and English', on('size', 'ocr')],
     ['Black out private details', 'Aadhaar, PAN, phone numbers', on('protect')],
     ['Add or remove a password', '', on('protect', 'password')],
     ['Compare two versions', '', on('compare')],
@@ -34,7 +34,7 @@ const sample = () => busy('Opening the sample', async () => {
   await openBytes('Sample rent agreement.pdf', await call('new.text', { text, title: 'Sample rent agreement' }));
 });
 const q = ref('');
-const WORDS = { 'Join PDFs': 'merge combine', 'Make it under 100 KB': 'compress reduce size small', 'Photos to PDF': 'image jpg convert', 'ID card on one page': 'aadhaar pan print', 'Split or delete pages': 'rotate reorder extract', 'Read text in a scan': 'ocr', 'Black out private details': 'redact hide', 'Add or remove a password': 'lock unlock protect encrypt', 'PDF to Word, Excel or JPG': 'convert export powerpoint', 'Compare two versions': 'difference', 'Sign a PDF': 'signature esign' };
+const WORDS = { 'Join PDFs': 'merge combine', 'Make it under 100 KB': 'compress reduce size small', 'Photos to PDF': 'image jpg convert', 'ID card on one page': 'aadhaar pan print', 'Split or delete pages': 'rotate reorder extract', 'Copy text from a scan or picture': 'ocr read image photo', 'Black out private details': 'redact hide', 'Add or remove a password': 'lock unlock protect encrypt', 'PDF to Word, Excel or JPG': 'convert export powerpoint', 'Compare two versions': 'difference', 'Sign a PDF': 'signature esign' };
 const shown = computed(() => { const w = q.value.toLowerCase().split(/\s+/).filter(Boolean); return jobs.map(([t, l]) => [t, l.filter(([n, note]) => w.every((k) => `${n} ${note} ${WORDS[n] || ''}`.toLowerCase().includes(k)))]).filter(([, l]) => l.length); });
 const first = () => { if (q.value.trim()) shown.value[0]?.[1][0]?.[2](); };
 const theme = () => { prefs.theme = document.documentElement.hasAttribute('data-dark') ? 'light' : 'dark'; };

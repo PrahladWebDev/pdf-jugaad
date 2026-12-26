@@ -20,12 +20,21 @@ async function speak() {
   parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = hi ? 'hi-IN' : 'en-IN'; u.voice = voices.find((v) => v.lang.replace('_', '-') === u.lang) || null; if (i === parts.length - 1) u.onend = () => { talking.value = false; }; speechSynthesis.speak(u); });
 }
 onUnmounted(() => speechSynthesis?.cancel());
+async function copyAll() {
+  if (doc.value.limited && !doc.value.prot?.copy) { toast('The owner of this file does not allow copying its content.', { bad: true }); return; }
+  await busy('Copying the text', async () => {
+    const t = new TextDecoder().decode(await call('export.txt', bytes())).trim(), unread = await call('doc.ocrPlan', bytes()), ocr = { text: 'Read them', fn: () => { S.task = 'size'; S.openTool = 'ocr'; S.panel = true; } };
+    if (!t) { toast(unread.length ? 'There is only text inside pictures here. Read it first, then copy.' : 'There is no text in this file.', unread.length ? { action: ocr } : {}); return; }
+    await navigator.clipboard.writeText(t).catch(() => { throw new Error('The browser did not allow copying. Save as text under Convert instead.'); });
+    toast(unread.length ? 'Text copied. Words inside pictures are not included until you read them.' : 'All text copied', unread.length ? { action: ocr } : {});
+  });
+}
 const count = () => busy('Counting', async () => { stats.value = await call('doc.stats', bytes()); });
 const getFile = async (i) => { const f = await call('attachment', bytes(), i); download(f.name, f.bytes); };
 </script>
 <template>
   <div class="part">
-    <div class="chips"><button class="chip" @click="speak">{{ talking ? 'Stop reading' : 'Read this page aloud' }}</button><button class="chip" @click="view">Text view</button><button class="chip" @click="count">Count words</button></div>
+    <div class="chips"><button class="chip" @click="speak">{{ talking ? 'Stop reading' : 'Read this page aloud' }}</button><button class="chip" @click="copyAll">Copy all text</button><button class="chip" @click="view">Text view</button><button class="chip" @click="count">Count words</button></div>
     <p v-if="stats" class="note"><b>{{ stats.words.toLocaleString('en-IN') }}</b> words, {{ stats.chars.toLocaleString('en-IN') }} letters, about {{ Math.max(1, Math.round(stats.words / 200)) }} min to read</p>
     <div class="row"><h3 class="grow">Bookmarks</h3><button class="link" @click="add">Add here</button></div>
     <ul v-if="marks.length" class="list"><li v-for="b in marks" :key="b.path.join()" class="row bm" :style="{ paddingLeft: `${b.d * 16}px` }"><button class="grow cut" :title="b.title" :disabled="b.page == null" @click="goPage(b.page)">{{ b.title }}</button><button class="link" @click="rename(b)">Rename</button><button class="link" @click="edit(b.path, (l, i) => l.splice(i, 1, ...l[i].kids))">Delete</button></li></ul>

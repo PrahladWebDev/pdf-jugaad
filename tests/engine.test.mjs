@@ -17,6 +17,7 @@ import * as X from '../src/engine/export.js';
 import * as Pr from '../src/engine/protect.js';
 import { compare } from '../src/engine/compare.js';
 import { parsePages } from '../src/engine/core.js';
+import { newWords } from '../src/lib/geometry.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'pj-')), base = await sample();
 const has = (c) => { try { execFileSync('which', [c]); return true; } catch { return false; } };
@@ -173,6 +174,17 @@ test('compress, exact KB, repair, scans', async () => {
   await assert.rejects(D.compressTo(big, { kb: 1 }), /smallest/); const old = await (await load(base)).save({ useObjectStreams: false, rewrite: true }), fixed = await D.repair(old.slice(0, old.length - 200)); valid(fixed); assert.equal(await count(fixed), 4);
   const s = await D.cleanScan(base, { mode: 'clean paper', deskew: true, pages: '1' }); valid(s); assert.match((await text(s))[0], /monthly/);
   assert.deepEqual(await D.pagesWithoutText(big), [0, 1]); const o = await D.ocrApply(big, { pages: [{ page: 0, words: [{ t: 'नमस्ते', v: [50, 50, 120, 70] }, { t: 'Hello', v: [130, 50, 180, 70] }] }] }); valid(o); const w = (await pages(o))[0].words.find((x) => x.t === 'Hello'); assert.ok(Math.abs(w.v[0] - 130) < 3 && Math.abs(w.v[2] - 180) < 3);
+});
+test('OCR reads only what is not text yet', async () => {
+  const plan = await D.ocrPlan(base); assert.deepEqual(plan.map((p) => p.page), [0]); assert.equal(plan[0].whole, false); // the one picture, on a page that also has typed text
+  const [a] = plan[0].areas; [60, 262, 380, 462].forEach((n, k) => assert.ok(Math.abs(a[k] - n) < 2, String(a)));
+  const word = { t: 'Kirana', v: [100, 300, 160, 316] }, typed = plan[0].taken[0];
+  assert.deepEqual(newWords([word, { t: 'again', v: typed }], plan[0].taken), [word]);
+  const once = await D.ocrApply(base, { pages: [{ page: 0, words: [word] }] }); valid(once); assert.match((await text(once))[0], /Kirana/);
+  assert.deepEqual(await D.ocrPlan(once), []); // not offered twice
+  const again = await D.ocrPlan(once, { pages: [0] }); assert.equal(again[0].whole, true); assert.equal(again[0].taken.length, plan[0].taken.length); // the old reading does not block a new one
+  const twice = await D.ocrApply(once, { pages: [{ page: 0, whole: true, words: [word] }] }); valid(twice); assert.equal((await text(twice))[0].match(/Kirana/g).length, 1);
+  for (const o of [{ rotate: 90 }, { crop: true }]) { const s = await sample(o), [p] = await D.ocrPlan(s), pg = (await pages(s))[0]; assert.ok(p.areas[0][0] >= 0 && p.areas[0][2] <= pg.w && p.areas[0][3] <= pg.h); }
 });
 test('accessibility', async () => {
   let b = await D.autoOutline(base); assert.equal(D.readOutline(await load(b)).length, 4); b = await D.tag(b, { lang: 'en-IN' }); valid(b); assert.deepEqual((await text(b))[0], (await text(base))[0]);

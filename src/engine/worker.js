@@ -31,7 +31,10 @@ const ops = {
     return { pages, marks: safe(() => M.readMarks(doc), []), fields: safe(() => F.readFields(doc), []), outline: safe(() => D.readOutline(doc), []), labels: safe(() => P.readLabels(doc, pages.length), null), info: safe(() => D.readInfo(doc), {}), links: await E.readLinks(doc).catch(() => []), files: safe(() => D.readAttachments(doc).map((f) => ({ name: f.name, size: f.bytes.length })), []) };
   },
   search: (bytes, q, o) => withDoc(bytes, async (m, d) => search(await readAll(m, d), q, o)),
-  pageImage: (bytes, i, dpi, type = 'image/png') => withDoc(bytes, (m, d) => env.encode(renderPage(m, d, i, dpi / 72), type, 0.9)),
+  pageImage: (bytes, i, dpi, type = 'image/png') => withDoc(bytes, async (m, d) => {
+    const pic = renderPage(m, d, i, dpi / 72), { w, h } = pic;
+    return { ...(await env.encode(pic, type, 0.9)), w, h, dpi: (w / sizeOf(m, d, i).w) * 72 }; // very large pages are drawn at less than the dpi asked for
+  }),
   plainText: (bytes, i) => withDoc(bytes, (m, d) => linesOf(readPage(m, d, i).words).map((l) => l.text).join('\n')),
   attachment: async (bytes, i) => D.readAttachments(await load(bytes))[i],
   figures: async (bytes) => D.readFigures(await load(bytes)).map(({ page, alt }) => ({ page, alt })),
@@ -46,7 +49,7 @@ const ops = {
   'mark.add': M.add, 'mark.update': M.update, 'mark.reply': M.reply, 'mark.delete': M.remove, 'mark.clear': M.clear, 'mark.flatten': M.flatten, 'mark.word': M.highlightWord,
   'edit.targets': E.targets, 'edit.text': E.setText, 'edit.replace': E.replaceAll, 'edit.object': E.object, 'link.add': E.link, 'link.auto': E.autoLinks, 'link.clear': E.clearLinks,
   'doc.outline': D.outline, 'doc.autoOutline': D.autoOutline, 'doc.info': D.info, 'doc.lang': D.lang, 'doc.attach': D.attach, 'doc.detach': D.detach, 'doc.compress': D.compress, 'doc.compressTo': D.compressTo, 'doc.repair': D.repair,
-  'doc.tag': D.tag, 'doc.alt': D.alt, 'doc.clean': D.cleanScan, 'doc.ocrApply': D.ocrApply, 'doc.scans': D.pagesWithoutText, 'doc.check': D.check, 'doc.stats': D.stats, 'doc.corners': D.corners,
+  'doc.tag': D.tag, 'doc.alt': D.alt, 'doc.clean': D.cleanScan, 'doc.ocrApply': D.ocrApply, 'doc.ocrPlan': D.ocrPlan, 'doc.scans': D.pagesWithoutText, 'doc.check': D.check, 'doc.stats': D.stats, 'doc.corners': D.corners,
   'form.fill': F.fill, 'form.clear': F.clear, 'form.flatten': F.flatten, 'form.detect': F.detect, 'form.add': F.add, 'form.props': F.props, 'form.delete': F.remove, 'form.tab': F.tabOrder, 'doc.tips': F.tips, 'form.mailMerge': F.mailMerge,
   'redact.find': Pr.markMatches, 'redact.apply': Pr.applyRedactions, 'redact.fake': Pr.fakeRedactions, 'redact.covers': Pr.coversToMarks, 'protect.hidden': Pr.hidden, 'protect.clean': Pr.cleanHidden, 'protect.unlock': Pr.unlock, 'protect.encrypt': Pr.encrypt, 'protect.sign': Pr.certSign,
   compare,

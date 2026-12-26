@@ -75,7 +75,7 @@ function down(e) {
   if (POLY[t]) { if (e.detail > 1) return; const f = poly.value[0]; if (poly.value.length > 2 && Math.hypot(f[0] - p[0], f[1] - p[1]) < 8 / props.scale) finish(); else poly.value = [...poly.value, p]; return; }
   if ((t === 'select' || TEXT[t]) && e.pointerType === 'touch' && t === 'select') return; // let the finger scroll
   el.value.setPointerCapture(e.pointerId);
-  if (t === 'select' || TEXT[t]) { const k = nearest(p, t === 'select' ? 30 : 1e9); S.sel = null; drag.value = k < 0 ? null : { k, a: p, b: p }; if (k < 0 && TEXT[t]) toast('There is no text to select here. For a scan, use Box, or read the text first under Size & scan.'); return; }
+  if (t === 'select' || TEXT[t]) { const k = nearest(p, t === 'select' ? 30 : 1e9); S.sel = null; drag.value = k < 0 ? (t === 'select' ? { miss: true, a: p, b: p } : null) : { k, a: p, b: p }; if (k < 0 && TEXT[t]) toast('There is no text to select here. For a scan, use Box, or read the text first under Size & scan.'); return; }
   if (t === 'ink') { drag.value = { ink: [p] }; clearTimeout(0); return; }
   drag.value = { a: p, b: p };
 }
@@ -93,6 +93,12 @@ async function up() {
   if (!d) return;
   if (d.ink) { const b = draft.ink; if (b && b.page !== i) await flush(); draft.ink = { page: i, type: 'ink', color: S.style.color, width: S.style.width, points: [...(draft.ink?.points || []), d.ink] }; soon(1400); return; }
   if (d.k != null) { if (TEXT[t] && S.sel) applyText(t); return; }
+  if (d.miss) {
+    if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) < 20 / props.scale || doc.value.told) return;
+    doc.value.told = true; // said once per file
+    toast('No text to select here. If it is a picture, its words can be read first.', { action: { text: 'Read them', fn: () => { S.task = 'size'; S.openTool = 'ocr'; S.panel = true; } } });
+    return;
+  }
   const small = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) < 6;
   let v = norm([...d.a, ...d.b]);
   if (LINE[t]) {
@@ -173,7 +179,7 @@ const answer = (f, v) => { draft.answers[f.name] = v; soon(); };
 const val = (f) => draft.answers[f.name] ?? f.value;
 const vFocus = { mounted: (n) => { n.focus(); n.select?.(); } };
 const pathOf = (pts) => pts.map((p, k) => `${k ? 'L' : 'M'}${p[0]} ${p[1]}`).join('');
-const shape = computed(() => { const d = drag.value; if (!d || d.k != null) return null; if (d.ink) return { path: pathOf(d.ink) }; if (LINE[S.tool]) return { path: pathOf([d.a, d.b]), tip: S.tool === 'distance' ? measure('distance', [d.a, d.b]) : '' }; const v = norm([...d.a, ...d.b]); return { v, round: S.tool === 'ellipse' }; });
+const shape = computed(() => { const d = drag.value; if (!d || d.k != null || d.miss) return null; if (d.ink) return { path: pathOf(d.ink) }; if (LINE[S.tool]) return { path: pathOf([d.a, d.b]), tip: S.tool === 'distance' ? measure('distance', [d.a, d.b]) : '' }; const v = norm([...d.a, ...d.b]); return { v, round: S.tool === 'ellipse' }; });
 void hit;
 </script>
 
